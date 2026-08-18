@@ -36,10 +36,15 @@ export default async function PriceListPage({
   const supabase = await createClient();
 
   const [{ data: skus }, { data: prices, error }] = await Promise.all([
-    supabase.from("sku").select("id,name,kind").order("name"),
+    supabase
+      .from("sku")
+      .select(
+        "id,kind,series(name,year),series_aroma(aroma:tea_class(name))",
+      )
+      .order("id"),
     supabase
       .from("price_monitor")
-      .select("*, sku(name,kind)")
+      .select("*, sku(kind)")
       .order("recorded_at", { ascending: false })
       .limit(50),
   ]);
@@ -61,7 +66,17 @@ export default async function PriceListPage({
         : null;
 
   const activeSkuName =
-    skus?.find((s) => s.id === activeSkuId)?.name ?? null;
+    skus?.find((s) => s.id === activeSkuId)
+      ? [
+          skus.find((s) => s.id === activeSkuId)?.series?.[0]?.name,
+          skus.find((s) => s.id === activeSkuId)?.series_aroma?.[0]?.aroma?.[0]?.name,
+          skus.find((s) => s.id === activeSkuId)?.series?.[0]?.year != null
+            ? String(skus.find((s) => s.id === activeSkuId)!.series![0].year)
+            : null,
+        ]
+          .filter(Boolean)
+          .join(":")
+      : null;
 
   return (
     <AdminShell>

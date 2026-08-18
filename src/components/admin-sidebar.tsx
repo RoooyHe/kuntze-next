@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
-  Coffee,
   Package,
   TrendingUp,
   FolderTree,
@@ -14,12 +13,11 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/tea", label: "单品管理", icon: Coffee },
+  { href: "/series", label: "系列管理", icon: Layers },
   { href: "/bundle", label: "套装管理", icon: Package },
   { href: "/price", label: "价格监控", icon: TrendingUp },
   { href: "/tea-class", label: "茶叶分类", icon: FolderTree },
   { href: "/brand", label: "品牌管理", icon: Building2 },
-  { href: "/series", label: "系列管理", icon: Layers },
 ];
 
 export default function AdminSidebar() {

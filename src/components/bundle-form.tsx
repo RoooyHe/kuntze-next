@@ -16,7 +16,17 @@ import {
 
 interface TeaSkuOption {
   id: number;
-  name: string | null;
+  series:
+    | {
+        name: string | null;
+        year: number | null;
+      }[]
+    | null;
+  series_aroma:
+    | {
+        aroma: { name: string | null }[];
+      }[]
+    | null;
 }
 
 interface BundleItem {
@@ -24,7 +34,7 @@ interface BundleItem {
   tea_sku_id: number;
   piece_count: number;
   gram_per_piece: number;
-  tea_sku: { name: string | null } | null;
+  tea_sku?: { name: string | null } | null;
 }
 
 interface BundleFormProps {
@@ -61,9 +71,11 @@ export default function BundleForm({ existing }: BundleFormProps) {
     (async () => {
       const { data, error } = await supabase
         .from("sku")
-        .select("id,name")
+        .select(
+          "id,kind,series(name,year),series_aroma(aroma:tea_class(name))",
+        )
         .eq("kind", "tea")
-        .order("name");
+        .order("id");
       if (error) {
         setError(`加载单品 SKU 失败：${error.message}`);
         setLoading(false);
@@ -219,17 +231,39 @@ export default function BundleForm({ existing }: BundleFormProps) {
                   <SelectTrigger id={`bundle-item-tea-${index}`}>
                     <SelectValue placeholder="请选择单品">
                       {(value) => {
-                        const tea = teaSkus.find((t) => String(t.id) === value);
-                        return tea?.name ?? `#${value}`;
+                        const t = teaSkus.find((s) => String(s.id) === value);
+                        const seriesName = t?.series?.[0]?.name;
+                        const aromaName = t?.series_aroma?.[0]?.aroma?.[0]?.name;
+                        const year = t?.series?.[0]?.year;
+                        return (
+                          [
+                            seriesName,
+                            aromaName,
+                            year != null ? String(year) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(":") || `#${value}`
+                        );
                       }}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {teaSkus.map((t) => (
+                    {teaSkus.map((t) => {
+                      const seriesName = t.series?.[0]?.name;
+                      const aromaName = t.series_aroma?.[0]?.aroma?.[0]?.name;
+                      const year = t.series?.[0]?.year;
+                      return (
                       <SelectItem key={t.id} value={String(t.id)}>
-                        {t.name ?? `#${t.id}`}
+                        {[
+                          seriesName,
+                          aromaName,
+                          year != null ? String(year) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(":") || `#${t.id}`}
                       </SelectItem>
-                    ))}
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>

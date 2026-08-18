@@ -16,7 +16,7 @@ export default async function PriceDetailPage({
   const supabase = await createClient();
   const { data: price, error } = await supabase
     .from("price_monitor")
-    .select("*, sku(name,kind)")
+    .select("*, sku(kind)")
     .eq("id", Number(id))
     .single();
 

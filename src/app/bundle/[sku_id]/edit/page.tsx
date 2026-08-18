@@ -25,7 +25,7 @@ export default async function EditBundlePage({
     supabase
       .from("bundle_item")
       .select(
-        "id,bundle_sku_id,tea_sku_id,piece_count,gram_per_piece,tea_sku:sku!bundle_item_tea_sku_id_fkey(name)",
+        "id,bundle_sku_id,tea_sku_id,piece_count,gram_per_piece",
       )
       .eq("bundle_sku_id", Number(sku_id))
       .order("id"),
@@ -46,10 +46,7 @@ export default async function EditBundlePage({
   const existing = {
     skuId: bundle.sku_id,
     name: (bundle.sku as unknown as { name: string | null } | null)?.name ?? null,
-    items: (items ?? []).map((i) => ({
-      ...i,
-      tea_sku: (i.tea_sku as unknown as unknown as { name: string | null } | null) ?? null,
-    })),
+    items: items ?? [],
   };
 
   return (

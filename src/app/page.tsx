@@ -17,9 +17,9 @@ export default async function Home() {
 
   const links = [
     {
-      href: "/tea",
-      title: "单品管理",
-      desc: "单品 SKU 管理",
+      href: "/series",
+      title: "系列管理",
+      desc: "品牌下的系列 CRUD（含产地/年份/香型）",
     },
     {
       href: "/bundle",
@@ -40,11 +40,6 @@ export default async function Home() {
       href: "/brand",
       title: "品牌管理",
       desc: "品牌 CRUD",
-    },
-    {
-      href: "/series",
-      title: "系列管理",
-      desc: "品牌下的系列 CRUD",
     },
   ];
 

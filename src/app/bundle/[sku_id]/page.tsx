@@ -33,7 +33,7 @@ export default async function BundleDetailPage({
       supabase
         .from("bundle_item")
         .select(
-          "id,bundle_sku_id,tea_sku_id,piece_count,gram_per_piece,tea_sku:sku!bundle_item_tea_sku_id_fkey(name)",
+          "id,bundle_sku_id,tea_sku_id,piece_count,gram_per_piece,tea:sku!bundle_item_tea_sku_id_fkey(series(name,year),series_aroma(aroma:tea_class(name)))",
         )
         .eq("bundle_sku_id", Number(sku_id))
         .order("id"),
@@ -91,13 +91,27 @@ export default async function BundleDetailPage({
                 </TableCell>
               </TableRow>
             ) : (
-              items.map((i) => (
+              items.map((i) => {
+                const teaSku = i.tea as unknown as
+                  | {
+                      series?: { name: string | null } | null;
+                      year?: number | null;
+                      series_aroma?: { aroma?: { name: string | null } | null }[];
+                    }
+                  | null
+                  | undefined;
+                const displayName =
+                  [
+                    teaSku?.series?.name,
+                    teaSku?.series_aroma?.[0]?.aroma?.name,
+                    teaSku?.year != null ? String(teaSku.year) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(":") || `#${i.tea_sku_id}`;
+                return (
                 <TableRow key={i.id}>
                   <TableCell>{i.id}</TableCell>
-                  <TableCell>
-                    {(i.tea_sku as unknown as { name: string | null } | null)
-                      ?.name ?? `#${i.tea_sku_id}`}
-                  </TableCell>
+                  <TableCell>{displayName}</TableCell>
                   <TableCell className="text-right">{i.piece_count}</TableCell>
                   <TableCell className="text-right">
                     {fmtNum(i.gram_per_piece)}
@@ -106,7 +120,8 @@ export default async function BundleDetailPage({
                     {fmtNum(i.gram_per_piece * i.piece_count)}
                   </TableCell>
                 </TableRow>
-              ))
+                );
+              })
             )}
           </TableBody>
         </Table>

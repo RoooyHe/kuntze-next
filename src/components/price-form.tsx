@@ -16,8 +16,18 @@ import {
 
 interface SkuOption {
   id: number;
-  name: string | null;
   kind: string;
+  series:
+    | {
+        name: string | null;
+        year: number | null;
+      }[]
+    | null;
+  series_aroma:
+    | {
+        aroma: { name: string | null }[];
+      }[]
+    | null;
 }
 
 interface PriceFormProps {
@@ -52,8 +62,10 @@ export default function PriceForm({ existing }: PriceFormProps) {
     (async () => {
       const { data, error } = await supabase
         .from("sku")
-        .select("id,name,kind")
-        .order("name");
+        .select(
+          "id,kind,series(name,year),series_aroma(aroma:tea_class(name))",
+        )
+        .order("id");
       if (error) {
         setError(`加载 SKU 失败：${error.message}`);
         setLoading(false);
@@ -125,15 +137,32 @@ export default function PriceForm({ existing }: PriceFormProps) {
           <SelectTrigger id="price-sku" className="w-full max-w-md">
             <SelectValue placeholder="请选择型号">
               {(value) => {
-                const sku = skus.find((s) => String(s.id) === value);
-                return sku?.name ?? `#${value}`;
+                const s = skus.find((x) => String(x.id) === value);
+                if (!s) return `#${value}`;
+                return [
+                  s.series?.[0]?.name,
+                  s.series_aroma?.[0]?.aroma?.[0]?.name,
+                  s.series?.[0]?.year != null
+                    ? String(s.series[0].year)
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(":") || `#${value}`;
               }}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
             {skus.map((s) => (
               <SelectItem key={s.id} value={String(s.id)}>
-                {s.name ?? `#${s.id}`}
+                {[
+                  s.series?.[0]?.name,
+                  s.series_aroma?.[0]?.aroma?.[0]?.name,
+                  s.series?.[0]?.year != null
+                    ? String(s.series[0].year)
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(":") || `#${s.id}`}
                 {s.kind === "bundle" ? " [套装]" : ""}
               </SelectItem>
             ))}

@@ -14,7 +14,9 @@ export default async function EditSeriesPage({
   const supabase = await createClient();
   const { data: series, error } = await supabase
     .from("series")
-    .select("id,name,brand_id")
+    .select(
+      "id,name,origin,year,brand_id,series_aroma(aroma_id)",
+    )
     .eq("id", Number(id))
     .single();
 
@@ -30,11 +32,26 @@ export default async function EditSeriesPage({
     );
   }
 
+  const aromas: number[] = Array.isArray(series.series_aroma)
+    ? series.series_aroma
+        .map((sa: { aroma_id: number }) => sa.aroma_id)
+        .filter((aid): aid is number => aid != null)
+    : [];
+
+  const existing = {
+    id: series.id,
+    brand_id: series.brand_id,
+    name: series.name,
+    origin: series.origin ?? null,
+    year: series.year ?? null,
+    aromas,
+  };
+
   return (
     <AdminShell>
       <div className="mx-auto max-w-2xl">
         <h1 className="mb-6 text-2xl font-bold">编辑系列 #{series.id}</h1>
-        <SeriesForm existing={series} />
+        <SeriesForm existing={existing} />
       </div>
     </AdminShell>
   );
