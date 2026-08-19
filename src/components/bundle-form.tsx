@@ -16,16 +16,19 @@ import {
 
 interface TeaSkuOption {
   id: number;
+  name: string | null;
   series:
     | {
         name: string | null;
         year: number | null;
-      }[]
-    | null;
-  series_aroma:
-    | {
-        aroma: { name: string | null }[];
-      }[]
+        gram_per_piece: number;
+        piece_count: number;
+        series_aroma:
+          | {
+              aroma: { name: string | null }[];
+            }[]
+          | null;
+      }
     | null;
 }
 
@@ -41,6 +44,7 @@ interface BundleFormProps {
   existing?: {
     skuId: number;
     name: string | null;
+    listPrice: number | null;
     items: BundleItem[];
   } | null;
 }
@@ -55,16 +59,18 @@ export default function BundleForm({ existing }: BundleFormProps) {
   const [saving, setSaving] = useState(false);
 
   const [name, setName] = useState(existing?.name ?? "");
+  const [listPrice, setListPrice] = useState<number | "">(
+    existing?.listPrice ?? "",
+  );
   const [items, setItems] = useState<
-    { teaSkuId: number; pieceCount: number; gramPerPiece: number }[]
+    { teaSkuId: number; pieceCount: number }[]
   >(
     existing
       ? existing.items.map((i) => ({
           teaSkuId: i.tea_sku_id,
           pieceCount: i.piece_count,
-          gramPerPiece: i.gram_per_piece,
         }))
-      : [{ teaSkuId: 0, pieceCount: 1, gramPerPiece: 8 }],
+      : [{ teaSkuId: 0, pieceCount: 1 }],
   );
 
   useEffect(() => {
@@ -72,7 +78,7 @@ export default function BundleForm({ existing }: BundleFormProps) {
       const { data, error } = await supabase
         .from("sku")
         .select(
-          "id,kind,series(name,year),series_aroma(aroma:tea_class(name))",
+          "id,kind,name,series!left(name,year,gram_per_piece,piece_count,series_aroma(aroma:tea_class(name)))",
         )
         .eq("kind", "tea")
         .order("id");
@@ -84,7 +90,7 @@ export default function BundleForm({ existing }: BundleFormProps) {
       setTeaSkus(data ?? []);
       // 默认选第一个
       if (!existing && (data ?? []).length > 0 && items[0].teaSkuId === 0) {
-        setItems([{ teaSkuId: data![0].id, pieceCount: 1, gramPerPiece: 8 }]);
+        setItems([{ teaSkuId: data![0].id, pieceCount: 1 }]);
       }
       setLoading(false);
     })();
@@ -96,7 +102,6 @@ export default function BundleForm({ existing }: BundleFormProps) {
       {
         teaSkuId: teaSkus[0]?.id ?? 0,
         pieceCount: 1,
-        gramPerPiece: 8,
       },
     ]);
   }
@@ -121,7 +126,7 @@ export default function BundleForm({ existing }: BundleFormProps) {
     setSaving(true);
 
     const validItems = items.filter(
-      (i) => i.teaSkuId > 0 && i.pieceCount > 0 && i.gramPerPiece > 0,
+      (i) => i.teaSkuId > 0 && i.pieceCount > 0,
     );
 
     if (validItems.length === 0) {
@@ -130,11 +135,22 @@ export default function BundleForm({ existing }: BundleFormProps) {
       return;
     }
 
+    // 从单品关联的 series 自动读取 gram_per_piece
+    const payload = validItems.map((i) => {
+      const t = teaSkus.find((s) => s.id === i.teaSkuId);
+      const gramPerPiece = t?.series?.gram_per_piece ?? 0;
+      return {
+        tea_sku_id: i.teaSkuId,
+        piece_count: i.pieceCount,
+        gram_per_piece: gramPerPiece,
+      };
+    });
+
     if (existing) {
       // 更新：改 sku.name + 全量替换 bundle_item
       const { error: skuErr } = await supabase
         .from("sku")
-        .update({ name })
+        .update({ name, list_price: listPrice === "" || listPrice <= 0 ? null : Number(listPrice) })
         .eq("id", existing.skuId);
       if (skuErr) {
         setError(`更新 sku 失败：${skuErr.message}`);
@@ -155,11 +171,9 @@ export default function BundleForm({ existing }: BundleFormProps) {
       const { error: itemErr } = await supabase
         .from("bundle_item")
         .insert(
-          validItems.map((i) => ({
+          payload.map((p) => ({
             bundle_sku_id: existing.skuId,
-            tea_sku_id: i.teaSkuId,
-            piece_count: i.pieceCount,
-            gram_per_piece: i.gramPerPiece,
+            ...p,
           })),
         );
       if (itemErr) {
@@ -171,7 +185,7 @@ export default function BundleForm({ existing }: BundleFormProps) {
       // 新增：建 sku（kind='bundle'）→ trigger 自动建 bundle 行 → 批量建 bundle_item
       const { data: skuData, error: skuErr } = await supabase
         .from("sku")
-        .insert({ kind: "bundle", name })
+        .insert({ kind: "bundle", name, list_price: listPrice === "" || listPrice <= 0 ? null : Number(listPrice) })
         .select()
         .single();
       if (skuErr) {
@@ -183,11 +197,9 @@ export default function BundleForm({ existing }: BundleFormProps) {
       const { error: itemErr } = await supabase
         .from("bundle_item")
         .insert(
-          validItems.map((i) => ({
+          payload.map((p) => ({
             bundle_sku_id: skuData.id,
-            tea_sku_id: i.teaSkuId,
-            piece_count: i.pieceCount,
-            gram_per_piece: i.gramPerPiece,
+            ...p,
           })),
         );
       if (itemErr) {
@@ -217,10 +229,33 @@ export default function BundleForm({ existing }: BundleFormProps) {
         />
       </div>
 
+      <div className="space-y-2">
+        <Label htmlFor="bundle-list-price">标价（元）</Label>
+        <Input
+          id="bundle-list-price"
+          type="number"
+          step="0.01"
+          min="0"
+          value={listPrice}
+          onChange={(e) =>
+            setListPrice(
+              e.target.value === "" ? "" : Number(e.target.value),
+            )
+          }
+          className="w-full max-w-md"
+        />
+      </div>
+
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">套装条目</legend>
         <div className="space-y-2">
-          {items.map((item, index) => (
+          {items.map((item, index) => {
+            const t = teaSkus.find((s) => s.id === item.teaSkuId);
+            const gramPerPiece = t?.series?.gram_per_piece ?? 0;
+            const piecesPerBox = t?.series?.piece_count ?? 1;
+            const gramsPerBox = gramPerPiece * piecesPerBox;
+            const subtotal = item.pieceCount * gramsPerBox;
+            return (
             <div key={index} className="flex items-end gap-2">
               <div className="flex-1 space-y-1">
                 <Label htmlFor={`bundle-item-tea-${index}`}>单品 SKU</Label>
@@ -232,40 +267,25 @@ export default function BundleForm({ existing }: BundleFormProps) {
                     <SelectValue placeholder="请选择单品">
                       {(value) => {
                         const t = teaSkus.find((s) => String(s.id) === value);
-                        const seriesName = t?.series?.[0]?.name;
-                        const aromaName = t?.series_aroma?.[0]?.aroma?.[0]?.name;
-                        const year = t?.series?.[0]?.year;
-                        return (
-                          [
-                            seriesName,
-                            aromaName,
-                            year != null ? String(year) : null,
-                          ]
-                            .filter(Boolean)
-                            .join(":") || `#${value}`
-                        );
+                        return t?.name ?? `#${value}`;
                       }}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {teaSkus.map((t) => {
-                      const seriesName = t.series?.[0]?.name;
-                      const aromaName = t.series_aroma?.[0]?.aroma?.[0]?.name;
-                      const year = t.series?.[0]?.year;
                       return (
                       <SelectItem key={t.id} value={String(t.id)}>
-                        {[
-                          seriesName,
-                          aromaName,
-                          year != null ? String(year) : null,
-                        ]
-                          .filter(Boolean)
-                          .join(":") || `#${t.id}`}
+                        {t.name ?? `#${t.id}`}
                       </SelectItem>
                       );
                     })}
                   </SelectContent>
                 </Select>
+                {t && (
+                  <p className="text-xs text-muted-foreground">
+                    每盒 {gramsPerBox} g
+                  </p>
+                )}
               </div>
               <div className="w-24 space-y-1">
                 <Label htmlFor={`bundle-item-count-${index}`}>份数</Label>
@@ -281,17 +301,10 @@ export default function BundleForm({ existing }: BundleFormProps) {
                 />
               </div>
               <div className="w-28 space-y-1">
-                <Label htmlFor={`bundle-item-gram-${index}`}>单份克重 (g)</Label>
-                <Input
-                  id={`bundle-item-gram-${index}`}
-                  type="number"
-                  min={0.01}
-                  step={0.01}
-                  value={item.gramPerPiece}
-                  onChange={(e) =>
-                    updateItem(index, "gramPerPiece", Number(e.target.value))
-                  }
-                />
+                <Label>小计 (g)</Label>
+                <div className="flex h-8 items-center text-sm text-muted-foreground">
+                  {subtotal}
+                </div>
               </div>
               <Button
                 type="button"
@@ -304,7 +317,8 @@ export default function BundleForm({ existing }: BundleFormProps) {
                 ×
               </Button>
             </div>
-          ))}
+            );
+          })}
         </div>
         <Button type="button" variant="outline" size="sm" onClick={addItem}>
           + 添加条目

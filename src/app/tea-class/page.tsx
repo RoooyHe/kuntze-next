@@ -9,8 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import PageHeader from "@/components/page-header";
-import AdminShell from "@/components/admin-shell";
+import AppShell from "@/components/app-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -23,33 +22,38 @@ export default async function TeaClassListPage() {
 
   if (error) {
     return (
-      <AdminShell>
+      <AppShell>
         <h1 className="mb-4 text-2xl font-bold">茶叶分类</h1>
         <p className="text-destructive">加载失败：{error.message}</p>
-      </AdminShell>
+      </AppShell>
     );
   }
 
   return (
-    <AdminShell>
-      <PageHeader
-        title="茶叶分类"
-        action={
-          <div className="flex gap-2">
-            <Button asChild size="sm">
-              <Link href="/tea-class/new?level=category">+ 品类</Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/tea-class/new?level=variety">+ 品种</Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/tea-class/new?level=aroma">+ 香型</Link>
-            </Button>
-          </div>
-        }
-      />
+    <AppShell>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            分类
+          </span>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">
+            茶叶分类
+          </h1>
+        </div>
+        <div className="flex gap-2">
+          <Button asChild size="sm">
+            <Link href="/tea-class/new?level=category">+ 品类</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/tea-class/new?level=variety">+ 品种</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/tea-class/new?level=aroma">+ 香型</Link>
+          </Button>
+        </div>
+      </div>
 
-      <div className="rounded-lg border">
+      <div className="overflow-hidden rounded-lg border border-border">
         <Table>
           <TableHeader>
             <TableRow>
@@ -80,6 +84,6 @@ export default async function TeaClassListPage() {
           </TableBody>
         </Table>
       </div>
-    </AdminShell>
+    </AppShell>
   );
 }

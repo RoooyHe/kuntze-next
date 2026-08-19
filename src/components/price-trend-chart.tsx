@@ -1,17 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+  Legend,
+} from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-interface TrendPoint {
-  t: string;
-  v: number;
-}
-
-interface TrendSeries {
-  label: string;
-  points: TrendPoint[];
+interface TrendRecord {
+  recorded_at: string;
+  total_price: number;
+  jin_price: number;
+  gram_price: number;
+  price_5g: number;
+  price_6g: number;
+  price_7g: number;
+  price_83g: number;
+  list_price: number;
 }
 
 interface PriceTrendChartProps {
@@ -19,155 +30,124 @@ interface PriceTrendChartProps {
   skuName: string;
 }
 
-const SERIES_META = [
-  { key: "jin_price", label: "斤价" },
-  { key: "gram_price", label: "克价" },
-  { key: "price_5g", label: "5g价" },
-  { key: "price_6g", label: "6g价" },
-  { key: "price_7g", label: "7g价" },
-  { key: "price_83g", label: "8.3g价" },
-];
+interface MiniChartProps {
+  data: TrendRecord[];
+  lines: { key: string; label: string; color: string }[];
+  height?: number;
+}
 
-const COLORS = [
-  "#1f77b4",
-  "#ff7f0e",
-  "#2ca02c",
-  "#d62728",
-  "#9467bd",
-  "#8c564b",
-];
+function formatXAxis(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}-${d.getDate()} ${d.getHours()}:${d.getMinutes() < 10 ? "0" : ""}${d.getMinutes()}`;
+}
+
+function MiniChart({ data, lines, height = 220 }: MiniChartProps) {
+  if (data.length === 0) return null;
+
+  return (
+    <div className={`w-full`} style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart
+          data={data}
+          margin={{ top: 8, right: 16, bottom: 8, left: 8 }}
+        >
+          <CartesianGrid stroke="#e5e5e5" strokeDasharray="3 3" />
+          <XAxis
+            dataKey="recorded_at"
+            tickFormatter={formatXAxis}
+            tick={{ fontSize: 11, fill: "#71717a" }}
+            stroke="#e5e5e5"
+          />
+          <YAxis
+            tick={{ fontSize: 11, fill: "#71717a" }}
+            stroke="#e5e5e5"
+            width={56}
+          />
+          <Tooltip
+            labelFormatter={(label) =>
+              typeof label === "string" ? formatXAxis(label) : ""
+            }
+            formatter={(value, name) => [
+              Number(value).toFixed(2),
+              String(name),
+            ]}
+            contentStyle={{
+              borderRadius: 8,
+              border: "1px solid #e5e5e5",
+              fontSize: 12,
+            }}
+          />
+          <Legend
+            wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
+          />
+          {lines.map((m) => (
+            <Line
+              key={m.key}
+              type="monotone"
+              dataKey={m.key}
+              name={m.label}
+              stroke={m.color}
+              strokeWidth={2}
+              dot={{ r: 3, fill: m.color }}
+              activeDot={{ r: 5 }}
+              isAnimationActive
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
 
 export default function PriceTrendChart({
   skuId,
   skuName,
 }: PriceTrendChartProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [series, setSeries] = useState<TrendSeries[]>([]);
-  const [visible, setVisible] = useState<boolean[]>([]);
+  const [data, setData] = useState<TrendRecord[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // 加载数据
   useEffect(() => {
     (async () => {
+      setLoading(true);
       const res = await fetch(`/api/price/trend?sku_id=${skuId}`);
-      if (!res.ok) return;
-      const records = await res.json();
-
-      const next: TrendSeries[] = SERIES_META.map((m) => ({
-        label: m.label,
-        points: records.map((r: Record<string, number | string>) => ({
-          t: r.recorded_at as string,
-          v: (r as Record<string, number>)[m.key],
-        })),
-      }));
-      setSeries(next);
-      setVisible(next.map(() => true));
+      if (!res.ok) {
+        setLoading(false);
+        return;
+      }
+      const records: TrendRecord[] = await res.json();
+      setData(records);
+      setLoading(false);
     })();
   }, [skuId]);
 
-  // 绘制图表
-  const draw = useCallback(
-    (seriesData: TrendSeries[], visibleFlags: boolean[]) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      const W = canvas.width;
-      const H = canvas.height;
-      const padL = 58;
-      const padR = 16;
-      const padT = 16;
-      const padB = 40;
+  if (loading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">{skuName} 价格走势</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex h-72 items-center justify-center text-muted-foreground">
+            加载中…
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
-      ctx.clearRect(0, 0, W, H);
-
-      const all: TrendPoint[] = [];
-      seriesData.forEach((s, i) => {
-        if (visibleFlags[i]) all.push(...s.points);
-      });
-      if (all.length === 0) return;
-
-      let minV = Infinity;
-      let maxV = -Infinity;
-      for (const p of all) {
-        if (p.v < minV) minV = p.v;
-        if (p.v > maxV) maxV = p.v;
-      }
-      if (minV === maxV) {
-        minV -= 1;
-        maxV += 1;
-      }
-
-      const times: string[] = [];
-      for (const p of all) {
-        if (!times.includes(p.t)) times.push(p.t);
-      }
-      times.sort();
-
-      function xAt(t: string): number {
-        if (times.length === 1) return padL + (W - padL - padR) / 2;
-        return (
-          padL + ((W - padL - padR) * times.indexOf(t)) / (times.length - 1)
-        );
-      }
-      function yAt(v: number): number {
-        return H - padB - ((H - padT - padB) * (v - minV)) / (maxV - minV);
-      }
-
-      // 网格 + Y 轴标签
-      ctx.strokeStyle = "#e5e5e5";
-      ctx.fillStyle = "#71717a";
-      ctx.font = "11px sans-serif";
-      ctx.textAlign = "right";
-      for (let g = 0; g <= 4; g++) {
-        const v = minV + ((maxV - minV) * g) / 4;
-        const yy = yAt(v);
-        ctx.beginPath();
-        ctx.moveTo(padL, yy);
-        ctx.lineTo(W - padR, yy);
-        ctx.stroke();
-        ctx.fillText(v.toFixed(2), padL - 6, yy + 4);
-      }
-
-      // X 轴时间标签
-      ctx.textAlign = "center";
-      times.forEach((t) => {
-        const d = new Date(t);
-        const label = `${d.getMonth() + 1}-${d.getDate()} ${d.getHours()}:${d.getMinutes() < 10 ? "0" : ""}${d.getMinutes()}`;
-        ctx.fillText(label, xAt(t), H - padB + 16);
-      });
-
-      // 画各系列
-      seriesData.forEach((s, si) => {
-        if (!visibleFlags[si]) return;
-        ctx.strokeStyle = COLORS[si % COLORS.length];
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        s.points.forEach((p, k) => {
-          const px = xAt(p.t);
-          const py = yAt(p.v);
-          if (k === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.stroke();
-
-        ctx.fillStyle = COLORS[si % COLORS.length];
-        s.points.forEach((p) => {
-          ctx.beginPath();
-          ctx.arc(xAt(p.t), yAt(p.v), 3, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      });
-    },
-    [],
-  );
-
-  // 数据或可见性变化时重绘
-  useEffect(() => {
-    draw(series, visible);
-  }, [series, visible, draw]);
-
-  function toggleSeries(i: number) {
-    setVisible((prev) => prev.map((v, idx) => (idx === i ? !v : v)));
+  if (data.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">{skuName} 价格走势</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex h-72 items-center justify-center text-muted-foreground">
+            暂无价格记录
+          </div>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
@@ -176,30 +156,43 @@ export default function PriceTrendChart({
         <CardTitle className="text-lg">{skuName} 价格走势</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="mb-2 flex flex-wrap gap-2">
-          {series.map((s, i) => (
-            <Button
-              key={s.label}
-              type="button"
-              variant={visible[i] ? "default" : "outline"}
-              size="sm"
-              style={
-                visible[i]
-                  ? { backgroundColor: COLORS[i % COLORS.length] }
-                  : undefined
-              }
-              onClick={() => toggleSeries(i)}
-            >
-              {s.label}
-            </Button>
-          ))}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div>
+            <h3 className="mb-3 text-sm font-medium text-muted-foreground">
+              总价 & 标价
+            </h3>
+            <MiniChart
+              data={data}
+              lines={[
+                { key: "total_price", label: "总价（元）", color: "#0f172a" },
+                { key: "list_price", label: "标价（元）", color: "#f43f5e" },
+              ]}
+            />
+          </div>
+          <div>
+            <h3 className="mb-3 text-sm font-medium text-muted-foreground">
+              斤价
+            </h3>
+            <MiniChart
+              data={data}
+              lines={[
+                { key: "jin_price", label: "斤价", color: "#0f172a" },
+              ]}
+            />
+          </div>
+          <div>
+            <h3 className="mb-3 text-sm font-medium text-muted-foreground">
+              常见规格价
+            </h3>
+            <MiniChart
+              data={data}
+              lines={[
+                { key: "price_6g", label: "6g价", color: "#f59e0b" },
+                { key: "price_7g", label: "7g价", color: "#ef4444" },
+              ]}
+            />
+          </div>
         </div>
-        <canvas
-          ref={canvasRef}
-          width={900}
-          height={320}
-          style={{ maxWidth: "100%", border: "1px solid #e5e5e5" }}
-        ></canvas>
       </CardContent>
     </Card>
   );

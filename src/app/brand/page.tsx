@@ -9,9 +9,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import PageHeader from "@/components/page-header";
 import { DeleteButton } from "@/app/brand/[id]/delete-button";
-import AdminShell from "@/components/admin-shell";
+import AppShell from "@/components/app-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -24,25 +23,30 @@ export default async function BrandListPage() {
 
   if (error) {
     return (
-      <AdminShell>
+      <AppShell>
         <h1 className="mb-4 text-2xl font-bold">品牌列表</h1>
         <p className="text-destructive">加载失败：{error.message}</p>
-      </AdminShell>
+      </AppShell>
     );
   }
 
   return (
-    <AdminShell>
-      <PageHeader
-        title="品牌列表"
-        action={
-          <Button asChild>
-            <Link href="/brand/new">+ 新增</Link>
-          </Button>
-        }
-      />
+    <AppShell>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            品牌
+          </span>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">
+            品牌列表
+          </h1>
+        </div>
+        <Button asChild>
+          <Link href="/brand/new">+ 新增</Link>
+        </Button>
+      </div>
 
-      <div className="rounded-lg border">
+      <div className="overflow-hidden rounded-lg border border-border">
         <Table>
           <TableHeader>
             <TableRow>
@@ -65,7 +69,7 @@ export default async function BrandListPage() {
               brands.map((b) => (
                 <TableRow key={b.id}>
                   <TableCell>{b.id}</TableCell>
-                  <TableCell>{b.name}</TableCell>
+                  <TableCell className="font-medium">{b.name}</TableCell>
                   <TableCell className="flex items-center justify-end gap-2">
                     <Button variant="link" size="sm" asChild>
                       <Link href={`/brand/${b.id}`}>查看</Link>
@@ -81,6 +85,6 @@ export default async function BrandListPage() {
           </TableBody>
         </Table>
       </div>
-    </AdminShell>
+    </AppShell>
   );
 }

@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import SeriesForm from "@/components/series-form";
 import Link from "next/link";
-import AdminShell from "@/components/admin-shell";
+import { Button } from "@/components/ui/button";
+import AppShell from "@/components/app-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -15,20 +16,20 @@ export default async function EditSeriesPage({
   const { data: series, error } = await supabase
     .from("series")
     .select(
-      "id,name,origin,year,brand_id,series_aroma(aroma_id)",
+      "id,name,origin,year,gram_per_piece,piece_count,list_price,brand_id,series_aroma(aroma_id)",
     )
     .eq("id", Number(id))
     .single();
 
   if (error || !series) {
     return (
-      <AdminShell>
+      <AppShell>
         <h1 className="mb-4 text-2xl font-bold">编辑系列</h1>
-        <p className="text-red-600">加载失败</p>
-        <Link href="/series" className="text-blue-600 hover:underline">
-          返回列表
-        </Link>
-      </AdminShell>
+        <p className="text-destructive">加载失败</p>
+        <Button variant="outline" asChild>
+          <Link href="/series">返回列表</Link>
+        </Button>
+      </AppShell>
     );
   }
 
@@ -44,15 +45,23 @@ export default async function EditSeriesPage({
     name: series.name,
     origin: series.origin ?? null,
     year: series.year ?? null,
+    gram_per_piece: series.gram_per_piece,
+    piece_count: series.piece_count,
+    list_price: series.list_price ?? null,
     aromas,
   };
 
   return (
-    <AdminShell>
+    <AppShell>
       <div className="mx-auto max-w-2xl">
-        <h1 className="mb-6 text-2xl font-bold">编辑系列 #{series.id}</h1>
+        <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          系列
+        </span>
+        <h1 className="mb-6 font-heading text-2xl font-bold tracking-tight">
+          编辑系列 #{series.id}
+        </h1>
         <SeriesForm existing={existing} />
       </div>
-    </AdminShell>
+    </AppShell>
   );
 }

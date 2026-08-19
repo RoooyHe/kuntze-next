@@ -9,6 +9,8 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.15"
   }
@@ -93,25 +95,19 @@ export type Database = {
       }
       price_monitor: {
         Row: {
-          gram_per_piece: number
           id: number
-          piece_count: number
           recorded_at: string
           sku_id: number
           total_price: number
         }
         Insert: {
-          gram_per_piece: number
           id?: number
-          piece_count: number
           recorded_at?: string
           sku_id: number
           total_price: number
         }
         Update: {
-          gram_per_piece?: number
           id?: number
-          piece_count?: number
           recorded_at?: string
           sku_id?: number
           total_price?: number
@@ -130,25 +126,31 @@ export type Database = {
         Row: {
           brand_id: number
           created_at: string
+          gram_per_piece: number
           id: number
           name: string
           origin: string | null
+          piece_count: number
           year: number | null
         }
         Insert: {
           brand_id: number
           created_at?: string
+          gram_per_piece?: number
           id?: number
           name: string
           origin?: string | null
+          piece_count?: number
           year?: number | null
         }
         Update: {
           brand_id?: number
           created_at?: string
+          gram_per_piece?: number
           id?: number
           name?: string
           origin?: string | null
+          piece_count?: number
           year?: number | null
         }
         Relationships: [

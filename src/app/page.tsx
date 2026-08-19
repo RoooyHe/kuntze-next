@@ -1,13 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import AdminShell from "@/components/admin-shell";
+import AppShell from "@/components/app-shell";
+import QuickPriceEntry from "@/components/quick-price-entry";
+
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const supabase = await createClient();
@@ -15,55 +10,23 @@ export default async function Home() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const links = [
-    {
-      href: "/series",
-      title: "系列管理",
-      desc: "品牌下的系列 CRUD（含产地/年份/香型）",
-    },
-    {
-      href: "/bundle",
-      title: "套装管理",
-      desc: "组合装 SKU 管理",
-    },
-    {
-      href: "/price",
-      title: "价格监控",
-      desc: "买入记录 + 走势图",
-    },
-    {
-      href: "/tea-class",
-      title: "茶叶分类",
-      desc: "品类/品种/香型 树管理",
-    },
-    {
-      href: "/brand",
-      title: "品牌管理",
-      desc: "品牌 CRUD",
-    },
-  ];
+  const greeting = user?.email ?? "用户";
 
   return (
-    <AdminShell>
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold">欢迎，{user?.email ?? "用户"}</h1>
-          <p className="text-muted-foreground">Kuntze 茶叶价格追踪器</p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href}>
-              <Card className="transition-colors hover:border-primary/50 hover:shadow-sm">
-                <CardHeader>
-                  <CardTitle>{l.title}</CardTitle>
-                  <CardDescription>{l.desc}</CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          ))}
-        </div>
+    <AppShell>
+      <div className="mb-8 flex flex-col gap-1">
+        <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          录价
+        </span>
+        <h1 className="font-heading text-3xl font-bold tracking-tight">
+          欢迎回来，{greeting}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          选一个系列或套装，输入价格，回车。规格自动带出。
+        </p>
       </div>
-    </AdminShell>
+
+      <QuickPriceEntry />
+    </AppShell>
   );
 }

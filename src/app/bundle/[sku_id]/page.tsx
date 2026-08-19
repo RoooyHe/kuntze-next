@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import AdminShell from "@/components/admin-shell";
+import AppShell from "@/components/app-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +27,13 @@ export default async function BundleDetailPage({
     await Promise.all([
       supabase
         .from("bundle")
-        .select("sku_id, sku(name,kind)")
+        .select("sku_id, sku(name,kind,list_price)")
         .eq("sku_id", Number(sku_id))
         .single(),
       supabase
         .from("bundle_item")
         .select(
-          "id,bundle_sku_id,tea_sku_id,piece_count,gram_per_piece,tea:sku!bundle_item_tea_sku_id_fkey(series(name,year),series_aroma(aroma:tea_class(name)))",
+          "id,bundle_sku_id,tea_sku_id,piece_count,gram_per_piece,tea:sku!bundle_item_tea_sku_id_fkey(series!left(name,year,series_aroma(aroma:tea_class(name))))",
         )
         .eq("bundle_sku_id", Number(sku_id))
         .order("id"),
@@ -41,23 +41,47 @@ export default async function BundleDetailPage({
 
   if (bErr || !bundle) {
     return (
-      <AdminShell>
+      <AppShell>
         <h1 className="mb-4 text-2xl font-bold">套装详情</h1>
         <p className="text-destructive">加载失败</p>
         <Button variant="outline" asChild>
           <Link href="/bundle">返回列表</Link>
         </Button>
-      </AdminShell>
+      </AppShell>
     );
   }
 
+  // 规格汇总：从 bundle_item 即时计算
+  const totalPieces =
+    items?.reduce((sum, i) => sum + (i.piece_count ?? 0), 0) ?? 0;
+  const totalGrams =
+    items?.reduce((sum, i) => {
+      const piecesPerBox = (i.tea as { series?: { piece_count?: number } | null } | null)?.series?.piece_count ?? 1;
+      return sum + (i.piece_count ?? 0) * (i.gram_per_piece ?? 0) * piecesPerBox;
+    }, 0) ?? 0;
+
   return (
-    <AdminShell>
-      <Card>
+    <AppShell>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            套装
+          </span>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">
+            {(bundle.sku as unknown as { name: string | null } | null)?.name ??
+              `套装 #${bundle.sku_id}`}
+          </h1>
+        </div>
+        <Button asChild>
+          <Link href={`/bundle/${bundle.sku_id}/edit`}>编辑</Link>
+        </Button>
+      </div>
+
+      <Card className="mb-6 max-w-2xl">
         <CardHeader>
           <CardTitle>套装 #{bundle.sku_id}</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           <div className="flex">
             <dt className="w-24 font-medium text-muted-foreground">名称</dt>
             <dd>
@@ -65,11 +89,26 @@ export default async function BundleDetailPage({
                 ?.name ?? ""}
             </dd>
           </div>
+          <div className="flex">
+            <dt className="w-24 font-medium text-muted-foreground">规格汇总</dt>
+            <dd>
+              {totalPieces} 份 · {fmtNum(totalGrams)} g
+            </dd>
+          </div>
+          <div className="flex">
+            <dt className="w-24 font-medium text-muted-foreground">标价</dt>
+            <dd>
+              {(bundle.sku as unknown as { list_price: number | null } | null)
+                ?.list_price != null
+                ? `${(bundle.sku as unknown as { list_price: number }).list_price} 元`
+                : "—"}
+            </dd>
+          </div>
         </CardContent>
       </Card>
 
-      <h2 className="mb-2 mt-6 text-lg font-semibold">套装条目</h2>
-      <div className="rounded-lg border">
+      <h2 className="mb-2 text-lg font-semibold">套装条目</h2>
+      <div className="rounded-lg border border-border">
         <Table>
           <TableHeader>
             <TableRow>
@@ -94,32 +133,40 @@ export default async function BundleDetailPage({
               items.map((i) => {
                 const teaSku = i.tea as unknown as
                   | {
-                      series?: { name: string | null } | null;
-                      year?: number | null;
-                      series_aroma?: { aroma?: { name: string | null } | null }[];
+                      series?:
+                        | {
+                            name: string | null;
+                            year: number | null;
+                            series_aroma?: {
+                              aroma?: { name: string | null } | null;
+                            }[];
+                          }
+                        | null;
                     }
                   | null
                   | undefined;
                 const displayName =
                   [
                     teaSku?.series?.name,
-                    teaSku?.series_aroma?.[0]?.aroma?.name,
-                    teaSku?.year != null ? String(teaSku.year) : null,
+                    teaSku?.series?.series_aroma?.[0]?.aroma?.name,
+                    teaSku?.series?.year != null ? String(teaSku.series!.year) : null,
                   ]
                     .filter(Boolean)
                     .join(":") || `#${i.tea_sku_id}`;
                 return (
-                <TableRow key={i.id}>
-                  <TableCell>{i.id}</TableCell>
-                  <TableCell>{displayName}</TableCell>
-                  <TableCell className="text-right">{i.piece_count}</TableCell>
-                  <TableCell className="text-right">
-                    {fmtNum(i.gram_per_piece)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {fmtNum(i.gram_per_piece * i.piece_count)}
-                  </TableCell>
-                </TableRow>
+                  <TableRow key={i.id}>
+                    <TableCell>{i.id}</TableCell>
+                    <TableCell>{displayName}</TableCell>
+                    <TableCell className="text-right">
+                      {i.piece_count}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {fmtNum(i.gram_per_piece)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {fmtNum(i.gram_per_piece * i.piece_count)}
+                    </TableCell>
+                  </TableRow>
                 );
               })
             )}
@@ -127,14 +174,11 @@ export default async function BundleDetailPage({
         </Table>
       </div>
 
-      <div className="mt-8 flex gap-4">
-        <Button asChild>
-          <Link href={`/bundle/${bundle.sku_id}/edit`}>编辑</Link>
-        </Button>
+      <div className="mt-8">
         <Button variant="outline" asChild>
           <Link href="/bundle">返回列表</Link>
         </Button>
       </div>
-    </AdminShell>
+    </AppShell>
   );
 }

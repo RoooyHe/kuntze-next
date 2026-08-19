@@ -1,13 +1,18 @@
 import PriceForm from "@/components/price-form";
-import AdminShell from "@/components/admin-shell";
+import AppShell from "@/components/app-shell";
 
 export default function NewPricePage() {
   return (
-    <AdminShell>
+    <AppShell>
       <div className="mx-auto max-w-2xl">
-        <h1 className="mb-6 text-2xl font-bold">新增价格记录</h1>
+        <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          价格
+        </span>
+        <h1 className="mb-6 font-heading text-2xl font-bold tracking-tight">
+          新增价格记录
+        </h1>
         <PriceForm />
       </div>
-    </AdminShell>
+    </AppShell>
   );
 }

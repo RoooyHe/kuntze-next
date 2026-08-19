@@ -20,8 +20,7 @@ import {
 } from "@/components/ui/select";
 import { DeleteButton } from "./delete-button";
 import { SkuSelect } from "./sku-select";
-import PageHeader from "@/components/page-header";
-import AdminShell from "@/components/admin-shell";
+import AppShell from "@/components/app-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -35,26 +34,35 @@ export default async function PriceListPage({
 
   const supabase = await createClient();
 
-  const [{ data: skus }, { data: prices, error }] = await Promise.all([
+  const [{ data: skus, error: skusError }, { data: prices, error: pricesError }] = await Promise.all([
     supabase
       .from("sku")
       .select(
-        "id,kind,series(name,year),series_aroma(aroma:tea_class(name))",
+        "id,kind,name,series!left(name,year)",
       )
       .order("id"),
     supabase
       .from("price_monitor")
-      .select("*, sku(kind)")
+      .select("*, sku(kind,name,series!left(name,year))")
       .order("recorded_at", { ascending: false })
       .limit(50),
   ]);
 
-  if (error) {
+  if (skusError) {
     return (
-      <AdminShell>
+      <AppShell>
         <h1 className="mb-4 text-2xl font-bold">价格监控</h1>
-        <p className="text-destructive">加载失败：{error.message}</p>
-      </AdminShell>
+        <p className="text-destructive">加载 SKU 失败：{skusError.message}</p>
+      </AppShell>
+    );
+  }
+
+  if (pricesError) {
+    return (
+      <AppShell>
+        <h1 className="mb-4 text-2xl font-bold">价格监控</h1>
+        <p className="text-destructive">加载价格失败：{pricesError.message}</p>
+      </AppShell>
     );
   }
 
@@ -65,29 +73,28 @@ export default async function PriceListPage({
         ? skus[0].id
         : null;
 
-  const activeSkuName =
-    skus?.find((s) => s.id === activeSkuId)
-      ? [
-          skus.find((s) => s.id === activeSkuId)?.series?.[0]?.name,
-          skus.find((s) => s.id === activeSkuId)?.series_aroma?.[0]?.aroma?.[0]?.name,
-          skus.find((s) => s.id === activeSkuId)?.series?.[0]?.year != null
-            ? String(skus.find((s) => s.id === activeSkuId)!.series![0].year)
-            : null,
-        ]
-          .filter(Boolean)
-          .join(":")
-      : null;
+  const activeSkuName = (() => {
+    const s = skus?.find((item) => item.id === activeSkuId);
+    if (!s) return null;
+    if (s.kind === "bundle") return s.name ?? `#${s.id}`;
+    return s.name ?? s.series?.name ?? `#${s.id}`;
+  })();
 
   return (
-    <AdminShell>
-      <PageHeader
-        title="价格监控"
-        action={
-          <Button asChild>
-            <Link href="/price/new">+ 新增</Link>
-          </Button>
-        }
-      />
+    <AppShell>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            价格
+          </span>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">
+            价格监控
+          </h1>
+        </div>
+        <Button asChild>
+          <Link href="/price/new">+ 新增</Link>
+        </Button>
+      </div>
 
       <div className="mb-6 max-w-md">
         <SkuSelect skus={skus ?? []} activeSkuId={activeSkuId} />
@@ -102,18 +109,13 @@ export default async function PriceListPage({
         </div>
       )}
 
-      <div className="rounded-lg border">
+      <div className="overflow-hidden rounded-lg border border-border">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>时间</TableHead>
               <TableHead>型号</TableHead>
-              <TableHead className="text-right">总价</TableHead>
-              <TableHead className="text-right">单份克重</TableHead>
-              <TableHead className="text-right">份数</TableHead>
-              <TableHead className="text-right">总克重</TableHead>
-              <TableHead className="text-right">斤价</TableHead>
-              <TableHead className="text-right">克价</TableHead>
+              <TableHead className="text-right">总价（元）</TableHead>
               <TableHead className="text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
@@ -121,7 +123,7 @@ export default async function PriceListPage({
             {!prices || prices.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={9}
+                  colSpan={4}
                   className="py-6 text-center text-muted-foreground"
                 >
                   暂无数据
@@ -129,15 +131,7 @@ export default async function PriceListPage({
               </TableRow>
             ) : (
               prices.map((p) => {
-                let totalGram = 0;
-                if (p.gram_per_piece != null && p.piece_count != null) {
-                  totalGram = p.gram_per_piece * p.piece_count;
-                }
-                const gramPrice =
-                  totalGram > 0 ? p.total_price / totalGram : 0;
-                const jinPrice = gramPrice * 500;
                 const isBundle = p.sku?.kind === "bundle";
-
                 return (
                   <TableRow key={p.id}>
                     <TableCell>{formatTime(p.recorded_at)}</TableCell>
@@ -148,15 +142,6 @@ export default async function PriceListPage({
                     <TableCell className="text-right">
                       {fmtNum(p.total_price)}
                     </TableCell>
-                    <TableCell className="text-right">
-                      {p.gram_per_piece != null ? fmtNum(p.gram_per_piece) : "—"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {p.piece_count != null ? fmtNum(p.piece_count) : "—"}
-                    </TableCell>
-                    <TableCell className="text-right">{fmtNum(totalGram)}</TableCell>
-                    <TableCell className="text-right">{fmtNum(jinPrice)}</TableCell>
-                    <TableCell className="text-right">{fmtNum(gramPrice)}</TableCell>
                     <TableCell className="flex items-center justify-end gap-2">
                       <Button variant="link" size="sm" asChild>
                         <Link href={`/price/${p.id}`}>查看</Link>
@@ -173,6 +158,6 @@ export default async function PriceListPage({
           </TableBody>
         </Table>
       </div>
-    </AdminShell>
+    </AppShell>
   );
 }

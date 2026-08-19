@@ -35,6 +35,9 @@ interface SeriesFormProps {
     name: string;
     origin?: string | null;
     year?: number | null;
+    gram_per_piece?: number;
+    piece_count?: number;
+    list_price?: number | null;
     aromas?: number[]; // aroma ids
   } | null;
 }
@@ -56,6 +59,15 @@ export default function SeriesForm({ existing }: SeriesFormProps) {
   const [origin, setOrigin] = useState(existing?.origin ?? "");
   const [year, setYear] = useState<number | "">(
     existing?.year ?? "",
+  );
+  const [gramPerPiece, setGramPerPiece] = useState<number | "">(
+    existing?.gram_per_piece ?? 8,
+  );
+  const [pieceCount, setPieceCount] = useState<number | "">(
+    existing?.piece_count ?? 1,
+  );
+  const [listPrice, setListPrice] = useState<number | "">(
+    existing?.list_price ?? "",
   );
   const [selectedAromas, setSelectedAromas] = useState<number[]>(
     existing?.aromas ?? [],
@@ -108,6 +120,11 @@ export default function SeriesForm({ existing }: SeriesFormProps) {
       name: name.trim(),
       origin: origin.trim() || null,
       year: year === "" ? null : Number(year),
+      gram_per_piece:
+        gramPerPiece === "" || gramPerPiece <= 0 ? 8 : Number(gramPerPiece),
+      piece_count:
+        pieceCount === "" || pieceCount <= 0 ? 1 : Number(pieceCount),
+      list_price: listPrice === "" || listPrice <= 0 ? null : Number(listPrice),
     };
 
     let seriesId: number;
@@ -162,6 +179,26 @@ export default function SeriesForm({ existing }: SeriesFormProps) {
         setSaving(false);
         return;
       }
+    }
+
+    // 自动同步对应单品 SKU
+    const { data: existingSku } = await supabase
+      .from("sku")
+      .select("id")
+      .eq("series_id", seriesId)
+      .eq("kind", "tea")
+      .maybeSingle();
+
+    const listPricePayload = listPrice === "" || listPrice <= 0 ? null : Number(listPrice);
+    if (existingSku) {
+      await supabase
+        .from("sku")
+        .update({ name: name.trim(), list_price: listPricePayload })
+        .eq("id", existingSku.id);
+    } else {
+      await supabase
+        .from("sku")
+        .insert({ kind: "tea", name: name.trim(), series_id: seriesId, list_price: listPricePayload });
     }
 
     router.push("/series");
@@ -226,6 +263,56 @@ export default function SeriesForm({ existing }: SeriesFormProps) {
           value={year}
           onChange={(e) =>
             setYear(e.target.value === "" ? "" : Number(e.target.value))
+          }
+          className="w-full max-w-md"
+        />
+      </div>
+
+      <div className="grid max-w-md gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="series-gram">单份克重（g）</Label>
+          <Input
+            id="series-gram"
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={gramPerPiece}
+            onChange={(e) =>
+              setGramPerPiece(
+                e.target.value === "" ? "" : Number(e.target.value),
+              )
+            }
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="series-piece">份数</Label>
+          <Input
+            id="series-piece"
+            type="number"
+            step="1"
+            min="1"
+            value={pieceCount}
+            onChange={(e) =>
+              setPieceCount(
+                e.target.value === "" ? "" : Number(e.target.value),
+              )
+            }
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="series-list-price">标价（元）</Label>
+        <Input
+          id="series-list-price"
+          type="number"
+          step="0.01"
+          min="0"
+          value={listPrice}
+          onChange={(e) =>
+            setListPrice(
+              e.target.value === "" ? "" : Number(e.target.value),
+            )
           }
           className="w-full max-w-md"
         />
