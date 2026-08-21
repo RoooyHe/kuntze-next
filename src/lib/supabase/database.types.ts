@@ -9,8 +9,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.15"
   }
@@ -201,6 +199,8 @@ export type Database = {
       }
       sku: {
         Row: {
+          aroma_id: number | null
+          code: string
           created_at: string
           id: number
           kind: string
@@ -209,6 +209,8 @@ export type Database = {
           series_id: number | null
         }
         Insert: {
+          aroma_id?: number | null
+          code?: string
           created_at?: string
           id?: number
           kind: string
@@ -217,6 +219,9 @@ export type Database = {
           series_id?: number | null
         }
         Update: {
+          aroma_id?: number | null
+          code?: string
+          created_at?: string
           id?: number
           kind?: string
           list_price?: number | null
@@ -224,6 +229,13 @@ export type Database = {
           series_id?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "sku_aroma_id_fkey"
+            columns: ["aroma_id"]
+            isOneToOne: false
+            referencedRelation: "tea_class"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "sku_series_id_fkey"
             columns: ["series_id"]

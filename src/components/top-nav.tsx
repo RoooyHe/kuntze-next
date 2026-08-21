@@ -12,6 +12,7 @@ import {
   TrendingUp,
   FolderTree,
   Building2,
+  Tag,
   Menu,
   X,
 } from "lucide-react";
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { href: "/", label: "录价", icon: TrendingUp },
   { href: "/series", label: "系列", icon: Layers },
   { href: "/bundle", label: "套装", icon: Package },
+  { href: "/sku", label: "SKU", icon: Tag },
   { href: "/price", label: "价格", icon: TrendingUp },
   { href: "/tea-class", label: "分类", icon: FolderTree },
   { href: "/brand", label: "品牌", icon: Building2 },

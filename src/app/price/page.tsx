@@ -38,7 +38,7 @@ export default async function PriceListPage({
     supabase
       .from("sku")
       .select(
-        "id,kind,name,series!left(name,year)",
+        "id,kind,name,code,series!left(name,year)",
       )
       .order("id"),
     supabase

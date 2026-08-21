@@ -17,6 +17,8 @@ import {
 interface TeaSkuOption {
   id: number;
   name: string | null;
+  code: string | null;
+  aroma_id: number | null;
   series:
     | {
         name: string | null;
@@ -49,6 +51,15 @@ interface BundleFormProps {
   } | null;
 }
 
+function teaSkuLabel(t: TeaSkuOption): string {
+  const seriesName = t.series?.name ?? "";
+  const aromaName = t.series?.series_aroma?.find(
+    (sa: any) => sa.aroma_id === t.aroma_id,
+  )?.aroma?.[0]?.name;
+  const parts = [seriesName, aromaName, t.code && `[${t.code}]`].filter(Boolean);
+  return parts.join(" ") || `#${t.id}`;
+}
+
 export default function BundleForm({ existing }: BundleFormProps) {
   const router = useRouter();
   const supabase = createClient();
@@ -78,7 +89,7 @@ export default function BundleForm({ existing }: BundleFormProps) {
       const { data, error } = await supabase
         .from("sku")
         .select(
-          "id,kind,name,series!left(name,year,gram_per_piece,piece_count,series_aroma(aroma:tea_class(name)))",
+          "id,kind,name,code,aroma_id,series!left(name,year,gram_per_piece,piece_count,series_aroma(aroma:tea_class(name)))",
         )
         .eq("kind", "tea")
         .order("id");
@@ -267,7 +278,7 @@ export default function BundleForm({ existing }: BundleFormProps) {
                     <SelectValue placeholder="请选择单品">
                       {(value) => {
                         const t = teaSkus.find((s) => String(s.id) === value);
-                        return t?.name ?? `#${value}`;
+                        return t ? teaSkuLabel(t) : `#${value}`;
                       }}
                     </SelectValue>
                   </SelectTrigger>
@@ -275,7 +286,7 @@ export default function BundleForm({ existing }: BundleFormProps) {
                     {teaSkus.map((t) => {
                       return (
                       <SelectItem key={t.id} value={String(t.id)}>
-                        {t.name ?? `#${t.id}`}
+                        {teaSkuLabel(t)}
                       </SelectItem>
                       );
                     })}

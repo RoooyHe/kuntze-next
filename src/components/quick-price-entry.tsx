@@ -13,6 +13,8 @@ type SkuRow = {
   id: number;
   kind: string | null;
   name: string | null;
+  code: string | null;
+  aroma_id: number | null;
   series_id: number | null;
   series:
     | {
@@ -32,7 +34,6 @@ type BundleSpec = {
 };
 
 function skuDisplay(s: SkuRow): string {
-  // 列表展示用：名字 + 套装标记
   const label = s.name ?? s.series?.name ?? `#${s.id}`;
   return s.kind === "bundle" ? `${label} [套装]` : label;
 }
@@ -73,7 +74,7 @@ export default function QuickPriceEntry() {
       const { data, error } = await supabase
         .from("sku")
         .select(
-          "id,kind,name,series_id,series!left(name,year,gram_per_piece,piece_count,is_tracked)",
+          "id,kind,name,code,aroma_id,series_id,series!left(name,year,gram_per_piece,piece_count,is_tracked)",
         )
         .order("id");
       if (error) {

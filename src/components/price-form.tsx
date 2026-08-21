@@ -19,6 +19,7 @@ interface SkuOption {
   id: number;
   kind: string;
   name: string | null;
+  code: string | null;
   series:
     | {
         name: string | null;
@@ -65,7 +66,7 @@ export default function PriceForm({ existing }: PriceFormProps) {
         supabase
           .from("sku")
           .select(
-            "id,kind,name,series!left(name,year,gram_per_piece,piece_count)",
+            "id,kind,name,code,series!left(name,year,gram_per_piece,piece_count)",
           )
           .order("id"),
         supabase
@@ -111,6 +112,7 @@ export default function PriceForm({ existing }: PriceFormProps) {
       parts.push("[套装]");
       if (s.name) parts.push(s.name);
     }
+    if (s.code) parts.push(`(${s.code})`);
     return parts.join(" ") || `#${s.id}`;
   }
 

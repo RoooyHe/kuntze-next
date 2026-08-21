@@ -186,24 +186,61 @@ export default function SeriesForm({ existing }: SeriesFormProps) {
       }
     }
 
-    // 自动同步对应单品 SKU
-    const { data: existingSku } = await supabase
-      .from("sku")
-      .select("id")
-      .eq("series_id", seriesId)
-      .eq("kind", "tea")
-      .maybeSingle();
+    // 自动同步单品 SKU：按香型拆分为多条
+    const listPricePayload =
+      listPrice === "" || listPrice <= 0 ? null : Number(listPrice);
 
-    const listPricePayload = listPrice === "" || listPrice <= 0 ? null : Number(listPrice);
-    if (existingSku) {
-      await supabase
-        .from("sku")
-        .update({ name: name.trim(), list_price: listPricePayload })
-        .eq("id", existingSku.id);
-    } else {
-      await supabase
-        .from("sku")
-        .insert({ kind: "tea", name: name.trim(), series_id: seriesId, list_price: listPricePayload });
+    // 拉取该系列现有单品 SKU，按 aroma_id 分组
+    const { data: existingSkus } = await supabase
+      .from("sku")
+      .select("id, aroma_id, code")
+      .eq("series_id", seriesId)
+      .eq("kind", "tea");
+
+    const existingByAroma = new Map<number | null, { id: number; code: string }>();
+    (existingSkus ?? []).forEach((s) => {
+      existingByAroma.set(s.aroma_id ?? null, { id: s.id, code: s.code });
+    });
+
+    const aromaNodes = selectedAromas
+      .map((aid) => tree.find((n) => n.aroma_id === aid))
+      .filter((n): n is AromaNode => n != null);
+
+    const targets = aromaNodes.length > 0
+      ? aromaNodes
+      : [{ aroma_id: null, aroma_name: null }];
+
+    for (const aroma of targets) {
+      const aromaId = aroma.aroma_id ?? null;
+      const matched = existingByAroma.get(aromaId);
+      const skuName = [
+        name.trim(),
+        aroma.aroma_name ?? null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      if (matched) {
+        // 更新已有 SKU
+        await supabase
+          .from("sku")
+          .update({
+            name: skuName,
+            list_price: listPricePayload,
+          })
+          .eq("id", matched.id);
+      } else {
+        // 新建 SKU，随机编码
+        const code = Math.random().toString(36).slice(2, 10).toUpperCase();
+        await supabase.from("sku").insert({
+          kind: "tea",
+          series_id: seriesId,
+          aroma_id: aromaId,
+          code,
+          name: skuName,
+          list_price: listPricePayload,
+        });
+      }
     }
 
     router.push("/series");

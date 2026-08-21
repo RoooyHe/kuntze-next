@@ -13,6 +13,7 @@ type Sku = {
   id: number;
   kind: string | null;
   name: string | null;
+  code: string | null;
   series:
     | {
         name: string | null;
@@ -29,6 +30,7 @@ function skuLabel(s: Sku): string {
   } else {
     if (s.name) parts.push(s.name);
     else if (s.series?.name) parts.push(s.series.name);
+    if (s.code) parts.push(`(${s.code})`);
   }
   return parts.join(" ") || `#${s.id}`;
 }
