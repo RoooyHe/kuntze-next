@@ -128,6 +128,8 @@ export type Database = {
           created_at: string
           gram_per_piece: number
           id: number
+          is_tracked: boolean
+          list_price: number | null
           name: string
           origin: string | null
           piece_count: number
@@ -138,6 +140,8 @@ export type Database = {
           created_at?: string
           gram_per_piece?: number
           id?: number
+          is_tracked?: boolean
+          list_price?: number | null
           name: string
           origin?: string | null
           piece_count?: number
@@ -148,6 +152,8 @@ export type Database = {
           created_at?: string
           gram_per_piece?: number
           id?: number
+          is_tracked?: boolean
+          list_price?: number | null
           name?: string
           origin?: string | null
           piece_count?: number
@@ -198,6 +204,7 @@ export type Database = {
           created_at: string
           id: number
           kind: string
+          list_price: number | null
           name: string | null
           series_id: number | null
         }
@@ -205,13 +212,14 @@ export type Database = {
           created_at?: string
           id?: number
           kind: string
+          list_price?: number | null
           name?: string | null
           series_id?: number | null
         }
         Update: {
-          created_at?: string
           id?: number
           kind?: string
+          list_price?: number | null
           name?: string | null
           series_id?: number | null
         }

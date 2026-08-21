@@ -38,6 +38,7 @@ interface SeriesFormProps {
     gram_per_piece?: number;
     piece_count?: number;
     list_price?: number | null;
+    is_tracked?: boolean;
     aromas?: number[]; // aroma ids
   } | null;
 }
@@ -68,6 +69,9 @@ export default function SeriesForm({ existing }: SeriesFormProps) {
   );
   const [listPrice, setListPrice] = useState<number | "">(
     existing?.list_price ?? "",
+  );
+  const [isTracked, setIsTracked] = useState<boolean>(
+    existing?.is_tracked ?? false,
   );
   const [selectedAromas, setSelectedAromas] = useState<number[]>(
     existing?.aromas ?? [],
@@ -125,6 +129,7 @@ export default function SeriesForm({ existing }: SeriesFormProps) {
       piece_count:
         pieceCount === "" || pieceCount <= 0 ? 1 : Number(pieceCount),
       list_price: listPrice === "" || listPrice <= 0 ? null : Number(listPrice),
+      is_tracked: isTracked,
     };
 
     let seriesId: number;
@@ -316,6 +321,19 @@ export default function SeriesForm({ existing }: SeriesFormProps) {
           }
           className="w-full max-w-md"
         />
+      </div>
+
+      <div className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          id="series-tracked"
+          checked={isTracked}
+          onChange={(e) => setIsTracked(e.target.checked)}
+          className="size-4 rounded border-input accent-primary"
+        />
+        <Label htmlFor="series-tracked" className="cursor-pointer">
+          追踪此系列（首页录价优先展示）
+        </Label>
       </div>
 
       <div className="space-y-2">

@@ -16,7 +16,7 @@ export default async function EditSeriesPage({
   const { data: series, error } = await supabase
     .from("series")
     .select(
-      "id,name,origin,year,gram_per_piece,piece_count,list_price,brand_id,series_aroma(aroma_id)",
+      "id,name,origin,year,gram_per_piece,piece_count,list_price,is_tracked,brand_id,series_aroma(aroma_id)",
     )
     .eq("id", Number(id))
     .single();
@@ -48,6 +48,7 @@ export default async function EditSeriesPage({
     gram_per_piece: series.gram_per_piece,
     piece_count: series.piece_count,
     list_price: series.list_price ?? null,
+    is_tracked: series.is_tracked ?? false,
     aromas,
   };
 

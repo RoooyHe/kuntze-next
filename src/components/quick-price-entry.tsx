@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { TrendingUp, Check, AlertCircle } from "lucide-react";
+import PriceTrendChart from "@/components/price-trend-chart";
 
 type SkuRow = {
   id: number;
@@ -19,6 +20,7 @@ type SkuRow = {
         year: number | null;
         gram_per_piece: number;
         piece_count: number;
+        is_tracked: boolean;
       }
     | null;
 };
@@ -55,19 +57,23 @@ export default function QuickPriceEntry() {
   const [bundleSpecs, setBundleSpecs] = useState<Map<number, BundleSpec>>(
     new Map(),
   );
+  const [trackedBundleIds, setTrackedBundleIds] = useState<Set<number>>(
+    new Set(),
+  );
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [totalPrice, setTotalPrice] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [flash, setFlash] = useState<"idle" | "ok" | "err">("idle");
+  const [showTrackedOnly, setShowTrackedOnly] = useState(true);
 
   useEffect(() => {
     (async () => {
       const { data, error } = await supabase
         .from("sku")
         .select(
-          "id,kind,name,series_id,series!left(name,year,gram_per_piece,piece_count)",
+          "id,kind,name,series_id,series!left(name,year,gram_per_piece,piece_count,is_tracked)",
         )
         .order("id");
       if (error) {
@@ -76,12 +82,19 @@ export default function QuickPriceEntry() {
       }
       setSkus(data ?? []);
 
-      // 预取所有套装规格汇总
-      const { data: agg } = await supabase
-        .from("bundle_item")
-        .select(
-          "bundle_sku_id,piece_count,gram_per_piece,tea_sku:tea_sku_id(series!left(piece_count))",
-        );
+      // 预取所有套装规格汇总 + 追踪状态
+      const [{ data: agg }, { data: bundleTrack }] = await Promise.all([
+        supabase
+          .from("bundle_item")
+          .select(
+            "bundle_sku_id,piece_count,gram_per_piece,tea_sku:tea_sku_id(series!left(piece_count))",
+          ),
+        supabase
+          .from("bundle_item")
+          .select(
+            "bundle_sku_id,tea_sku:tea_sku_id(series!left(is_tracked))",
+          ),
+      ]);
       const m = new Map<number, BundleSpec>();
       (agg ?? []).forEach((r) => {
         const piecesPerBox = (r.tea_sku as { series?: { piece_count?: number } | null } | null)?.series?.piece_count ?? 1;
@@ -99,15 +112,35 @@ export default function QuickPriceEntry() {
         }
       });
       setBundleSpecs(m);
+
+      const tracked = new Set<number>();
+      (bundleTrack ?? []).forEach((r) => {
+        const isTracked = (r.tea_sku as { series?: { is_tracked?: boolean } | null } | null)?.series?.is_tracked;
+        if (isTracked) {
+          tracked.add(r.bundle_sku_id);
+        }
+      });
+      setTrackedBundleIds(tracked);
       setLoading(false);
     })();
   }, [supabase]);
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return skus;
-    const q = query.trim().toLowerCase();
-    return skus.filter((s) => skuDisplay(s).toLowerCase().includes(q));
-  }, [skus, query]);
+    let result = skus;
+    if (showTrackedOnly) {
+      result = result.filter((s) => {
+        if (s.kind === "bundle") {
+          return trackedBundleIds.has(s.id);
+        }
+        return s.series?.is_tracked ?? false;
+      });
+    }
+    if (query.trim()) {
+      const q = query.trim().toLowerCase();
+      result = result.filter((s) => skuDisplay(s).toLowerCase().includes(q));
+    }
+    return result;
+  }, [skus, query, showTrackedOnly, trackedBundleIds]);
 
   const selected = useMemo(
     () => skus.find((s) => s.id === selectedId) ?? null,
@@ -154,18 +187,29 @@ export default function QuickPriceEntry() {
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* 左：选型号 */}
       <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between">
+        <div className="flex items-center justify-between">
           <h2 className="font-heading text-lg font-semibold">选型号</h2>
           <span className="text-xs text-muted-foreground">
-            {skus.length} 个
+            {showTrackedOnly ? "追踪中" : "全部"} · {filtered.length} 个
           </span>
         </div>
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜索系列 / 套装…"
-          className="h-10"
-        />
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showTrackedOnly}
+              onChange={(e) => setShowTrackedOnly(e.target.checked)}
+              className="size-4 rounded border-input accent-primary"
+            />
+            <span>仅展示追踪系列</span>
+          </label>
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索系列 / 套装…"
+            className="h-10"
+          />
+        </div>
         <ul className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto pr-1">
           {filtered.length === 0 ? (
             <li className="py-8 text-center text-sm text-muted-foreground">
@@ -263,6 +307,10 @@ export default function QuickPriceEntry() {
             </Button>
           </div>
         </form>
+
+        {selected && (
+          <PriceTrendChart skuId={selected.id} skuName={skuDisplay(selected)} />
+        )}
       </section>
     </div>
   );
