@@ -26,7 +26,7 @@ interface SkuOption {
         year: number | null;
         gram_per_piece: number;
         piece_count: number;
-      }[]
+      }
     | null;
 }
 
@@ -80,10 +80,10 @@ export default function PriceForm({ existing }: PriceFormProps) {
         setLoading(false);
         return;
       }
-      setSkus(data ?? []);
+      setSkus((data ?? []) as unknown as SkuOption[]);
       const m = new Map<number, BundleSpec>();
       (agg ?? []).forEach((r) => {
-        const piecesPerBox = (r.tea_sku as { series?: { piece_count?: number }[] | null } | null)?.series?.[0]?.piece_count ?? 1;
+        const piecesPerBox = (r.tea_sku as { series?: { piece_count?: number } | null } | null)?.series?.piece_count ?? 1;
         const gramsPerBox = (r.piece_count ?? 0) * (r.gram_per_piece ?? 0) * piecesPerBox;
         const cur = m.get(r.bundle_sku_id);
         if (cur) {
@@ -106,7 +106,7 @@ export default function PriceForm({ existing }: PriceFormProps) {
 
   function skuLabel(s: SkuOption): string {
     const parts: string[] = [];
-    const se = s.series?.[0];
+    const se = s.series;
     if (se?.name) parts.push(se.name);
     if (s.kind === "bundle") {
       parts.push("[套装]");
@@ -122,7 +122,7 @@ export default function PriceForm({ existing }: PriceFormProps) {
       if (spec) return `共 ${fmtNum(spec.total_grams)} g`;
       return "—";
     }
-    const se = s.series?.[0];
+    const se = s.series;
     if (!se) return "—";
     return `${se.piece_count} 份 · ${se.gram_per_piece} g/份`;
   }

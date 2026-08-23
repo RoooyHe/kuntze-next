@@ -9,7 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-type Sku = {
+export type Sku = {
   id: number;
   kind: string | null;
   name: string | null;
@@ -18,7 +18,7 @@ type Sku = {
     | {
         name: string | null;
         year: number | null;
-      }[]
+      }
     | null;
 };
 
@@ -29,7 +29,7 @@ function skuLabel(s: Sku): string {
     parts.push("[套装]");
   } else {
     if (s.name) parts.push(s.name);
-    else if (s.series?.[0]?.name) parts.push(s.series[0].name);
+    else if (s.series?.name) parts.push(s.series.name);
     if (s.code) parts.push(`(${s.code})`);
   }
   return parts.join(" ") || `#${s.id}`;

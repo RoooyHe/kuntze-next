@@ -23,7 +23,7 @@ type SkuRow = {
         gram_per_piece: number;
         piece_count: number;
         is_tracked: boolean;
-      }[]
+      }
     | null;
 };
 
@@ -34,7 +34,7 @@ type BundleSpec = {
 };
 
 function skuDisplay(s: SkuRow): string {
-  const label = s.name ?? s.series?.[0]?.name ?? `#${s.id}`;
+  const label = s.name ?? s.series?.name ?? `#${s.id}`;
   return s.kind === "bundle" ? `${label} [套装]` : label;
 }
 
@@ -42,7 +42,7 @@ function skuSpecSummary(s: SkuRow, bundleSpec: BundleSpec | undefined): string {
   if (s.kind === "bundle" && bundleSpec) {
     return `共 ${bundleSpec.total_grams} g`;
   }
-  const se = s.series?.[0];
+  const se = s.series;
   if (se && se.gram_per_piece > 0) {
     return `${se.piece_count} 份 · ${se.gram_per_piece} g/份`;
   }
@@ -81,7 +81,7 @@ export default function QuickPriceEntry() {
         setLoading(false);
         return;
       }
-      setSkus(data ?? []);
+      setSkus((data ?? []) as unknown as SkuRow[]);
 
       // 预取所有套装规格汇总 + 追踪状态
       const [{ data: agg }, { data: bundleTrack }] = await Promise.all([
@@ -98,7 +98,7 @@ export default function QuickPriceEntry() {
       ]);
       const m = new Map<number, BundleSpec>();
       (agg ?? []).forEach((r) => {
-        const piecesPerBox = (r.tea_sku as { series?: { piece_count?: number }[] | null } | null)?.series?.[0]?.piece_count ?? 1;
+        const piecesPerBox = (r.tea_sku as { series?: { piece_count?: number } | null } | null)?.series?.piece_count ?? 1;
         const gramsPerBox = (r.piece_count ?? 0) * (r.gram_per_piece ?? 0) * piecesPerBox;
         const cur = m.get(r.bundle_sku_id);
         if (cur) {
@@ -116,7 +116,7 @@ export default function QuickPriceEntry() {
 
       const tracked = new Set<number>();
       (bundleTrack ?? []).forEach((r) => {
-        const isTracked = (r.tea_sku as { series?: { is_tracked?: boolean }[] | null } | null)?.series?.[0]?.is_tracked;
+        const isTracked = (r.tea_sku as { series?: { is_tracked?: boolean } | null } | null)?.series?.is_tracked;
         if (isTracked) {
           tracked.add(r.bundle_sku_id);
         }
@@ -133,7 +133,7 @@ export default function QuickPriceEntry() {
         if (s.kind === "bundle") {
           return trackedBundleIds.has(s.id);
         }
-        return s.series?.[0]?.is_tracked ?? false;
+        return s.series?.is_tracked ?? false;
       });
     }
     if (query.trim()) {

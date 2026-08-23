@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DeleteButton } from "./delete-button";
-import { SkuSelect } from "./sku-select";
+import { SkuSelect, type Sku } from "./sku-select";
 import AppShell from "@/components/app-shell";
 
 export const dynamic = "force-dynamic";
@@ -97,7 +97,7 @@ export default async function PriceListPage({
       </div>
 
       <div className="mb-6 max-w-md">
-        <SkuSelect skus={skus ?? []} activeSkuId={activeSkuId} />
+        <SkuSelect skus={(skus ?? []) as unknown as Sku[]} activeSkuId={activeSkuId} />
       </div>
 
       {activeSkuId != null && (
