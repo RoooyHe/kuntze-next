@@ -77,7 +77,7 @@ export default async function PriceListPage({
     const s = skus?.find((item) => item.id === activeSkuId);
     if (!s) return null;
     if (s.kind === "bundle") return s.name ?? `#${s.id}`;
-    return s.name ?? s.series?.name ?? `#${s.id}`;
+    return s.name ?? s.series?.[0]?.name ?? `#${s.id}`;
   })();
 
   return (

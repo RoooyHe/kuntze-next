@@ -30,7 +30,7 @@ interface TeaSkuOption {
               aroma: { name: string | null }[];
             }[]
           | null;
-      }
+      }[]
     | null;
 }
 
@@ -52,8 +52,8 @@ interface BundleFormProps {
 }
 
 function teaSkuLabel(t: TeaSkuOption): string {
-  const seriesName = t.series?.name ?? "";
-  const aromaName = t.series?.series_aroma?.find(
+  const seriesName = t.series?.[0]?.name ?? "";
+  const aromaName = t.series?.[0]?.series_aroma?.find(
     (sa: any) => sa.aroma_id === t.aroma_id,
   )?.aroma?.[0]?.name;
   const parts = [seriesName, aromaName, t.code && `[${t.code}]`].filter(Boolean);
@@ -149,7 +149,7 @@ export default function BundleForm({ existing }: BundleFormProps) {
     // 从单品关联的 series 自动读取 gram_per_piece
     const payload = validItems.map((i) => {
       const t = teaSkus.find((s) => s.id === i.teaSkuId);
-      const gramPerPiece = t?.series?.gram_per_piece ?? 0;
+      const gramPerPiece = t?.series?.[0]?.gram_per_piece ?? 0;
       return {
         tea_sku_id: i.teaSkuId,
         piece_count: i.pieceCount,
@@ -262,8 +262,8 @@ export default function BundleForm({ existing }: BundleFormProps) {
         <div className="space-y-2">
           {items.map((item, index) => {
             const t = teaSkus.find((s) => s.id === item.teaSkuId);
-            const gramPerPiece = t?.series?.gram_per_piece ?? 0;
-            const piecesPerBox = t?.series?.piece_count ?? 1;
+            const gramPerPiece = t?.series?.[0]?.gram_per_piece ?? 0;
+            const piecesPerBox = t?.series?.[0]?.piece_count ?? 1;
             const gramsPerBox = gramPerPiece * piecesPerBox;
             const subtotal = item.pieceCount * gramsPerBox;
             return (
